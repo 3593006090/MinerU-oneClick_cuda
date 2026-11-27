@@ -25,6 +25,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import env_setup
+import hardware
 import pkg_info
 from pkg_info import LOCK_FILE, MINERU_VERSION, PYTHON_EXE, human
 
@@ -63,22 +64,48 @@ def _pip(args: list[str], index: str | None = None) -> int:
     return _run(cmd + args)
 
 
+def install_cuda_torch() -> bool:
+    """Replace a CPU Torch wheel with the CUDA wheel on NVIDIA machines."""
+    check = [str(PYTHON_EXE), "-c", "import torch; raise SystemExit(0 if torch.cuda.is_available() else 1)"]
+    if subprocess.call(check, env=env_setup.build_env(), cwd=str(env_setup.ROOT)) == 0:
+        return True
+    index = os.environ.get("MINERU_TORCH_INDEX", "https://download.pytorch.org/whl/cu128")
+    print(f"        安装 CUDA Torch（{index}）")
+    code = _run([
+        "-m", "pip", "install", "--upgrade", "--force-reinstall", "--no-input",
+        "torch", "torchvision", "--index-url", index,
+    ])
+    if code != 0:
+        return False
+    return subprocess.call(check, env=env_setup.build_env(), cwd=str(env_setup.ROOT)) == 0
+
+
 # --------------------------------------------------------------------------
 # 依赖
 # --------------------------------------------------------------------------
 def install_deps() -> bool:
-    """安装/补齐 Python 依赖。优先按锁定表精确复现，失败再退回只装 mineru。"""
+    """安装/补齐 Python 依赖，按硬件选择 CUDA extra 并保留 CPU 回退。"""
     print()
     print("  [1/2] 补齐 Python 依赖（首次约需 900 MB 下载，走国内镜像）")
     plans: list[tuple[list[str], str]] = []
-    if LOCK_FILE.is_file():
-        print(f"        使用版本锁定表 {LOCK_FILE.name}")
-        plans.append((["-r", str(LOCK_FILE)], "锁定表"))
+    device = hardware.detect()
+    hardware.write_marker(env_setup.ROOT, device.mode)
+    print(f"        硬件模式：{hardware.summary(device)}")
+    # NVIDIA 机器优先安装官方 full extra，使 MinerU 能调用 CUDA 版 Torch。
+    # 如果该额外引擎在当前驱动或镜像上不可用，下面的锁定表仍可回退到
+    # ONNX/llama.cpp 路线，保证 GPU 机器至少能完成部署并运行。
+    if device.cuda:
+        plans.append(([f"mineru[full]=={MINERU_VERSION}"], "CUDA 加速包"))
     # 包内若带了官方 wheel（分享时可选），优先用它，避免 PyPI 上的版本被撤回
     local_whl = sorted(env_setup.ROOT.glob("mineru-*.whl"))
     if local_whl:
         plans.append(([str(local_whl[-1])], f"包内 {local_whl[-1].name}"))
     plans.append(([f"mineru=={MINERU_VERSION}"], f"mineru=={MINERU_VERSION}"))
+    # 锁定表作为最后的可复现回退。4.0.10 的依赖约束由 PyPI 元数据优先解析，
+    # 避免旧机器上的锁定表把新版运行库误装成不兼容组合。
+    if LOCK_FILE.is_file():
+        print(f"        使用版本锁定表 {LOCK_FILE.name}（仅作回退）")
+        plans.append((["-r", str(LOCK_FILE)], "锁定表"))
 
     # 先尽力更新 pip，老 pip 解析新轮子元数据可能出错
     for index in PIP_INDEXES:
@@ -91,6 +118,8 @@ def install_deps() -> bool:
             # 新装的包在同一个 site-packages 目录里，清一次导入缓存让 find_spec 立刻能看见
             importlib.invalidate_caches()
             if _pip(args, index) == 0 and pkg_info.deps_ready():
+                if device.cuda and not install_cuda_torch():
+                    print("        [警告] CUDA Torch 安装或验证失败，将保留 CPU 后端")
                 print("        [完成] 依赖已就绪")
                 return True
         print(f"        [失败] {label} 未能装全，换下一种方式")

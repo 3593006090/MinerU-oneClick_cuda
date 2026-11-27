@@ -19,8 +19,16 @@ from env_setup import MODELS_DIR, PYTHON_DIR, ROOT
 # --------------------------------------------------------------------------
 # 模型资产
 # --------------------------------------------------------------------------
-SMALL_MODEL_DIR = MODELS_DIR / "MinerU-4_models_onnx"
-VLM_MODEL_DIR = MODELS_DIR / "MinerU2.5-Pro-2605-1.2B-GGUF"
+SMALL_MODEL_DIR = MODELS_DIR / "MinerU-4_models_torch"
+VLM_MODEL_DIR = MODELS_DIR / "MinerU2.5-Pro-2605-1.2B"
+SMALL_MODEL_DIR_CANDIDATES = (
+    MODELS_DIR / "MinerU-4_models_torch",
+    MODELS_DIR / "MinerU-4_models_onnx",
+)
+VLM_MODEL_DIR_CANDIDATES = (
+    MODELS_DIR / "MinerU2.5-Pro-2605-1.2B",
+    MODELS_DIR / "MinerU2.5-Pro-2605-1.2B-GGUF",
+)
 
 SMALL_MODEL_FILES = (
     "Layout/PP-DocLayoutV2/inference.onnx",
@@ -50,7 +58,7 @@ REQUIRED_MODULES: tuple[tuple[str, str], ...] = (
     ("docvortex", "文档解析内核"),
 )
 
-MINERU_VERSION = "4.1.3"
+MINERU_VERSION = "4.0.10"
 LOCK_FILE = ROOT / "requirements.lock.txt"
 PYTHON_EXE = PYTHON_DIR / "python.exe"
 LLAMA_SERVER = PYTHON_DIR / "Lib" / "site-packages" / "mineru_llama_cpp" / "bin" / "llama-server.exe"
@@ -87,12 +95,19 @@ def missing_files(base: Path, names: tuple[str, ...]) -> list[str]:
 
 def models_ready() -> tuple[bool, bool]:
     """返回 (小模型就绪, 版面 VLM 就绪)。"""
-    small = SMALL_MODEL_DIR.is_dir() and not missing_files(SMALL_MODEL_DIR, SMALL_MODEL_FILES)
-    vlm = (
-        VLM_MODEL_DIR.is_dir()
-        and not missing_files(VLM_MODEL_DIR, VLM_MODEL_FILES)
-        and (VLM_MODEL_DIR / ".mineru_complete").is_file()
-    )
+    def has_weights(candidates: tuple[Path, ...], minimum: int) -> bool:
+        suffixes = {".onnx", ".gguf", ".bin", ".pth", ".safetensors"}
+        for folder in candidates:
+            if folder.is_dir():
+                files = [p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in suffixes]
+                if len(files) >= minimum:
+                    return True
+        return False
+
+    # MinerU 4.0.10 downloads *_torch and the VLM repository without the
+    # newer .mineru_complete marker. Newer releases use the ONNX/GGUF names.
+    small = has_weights(SMALL_MODEL_DIR_CANDIDATES, 5)
+    vlm = has_weights(VLM_MODEL_DIR_CANDIDATES, 1)
     return small, vlm
 
 

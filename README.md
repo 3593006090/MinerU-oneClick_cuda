@@ -8,6 +8,8 @@ MinerU: 把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown 
 
 - **便携版**：不自带安装程序，双击 `启动MinerU.bat` 就能用；整包可搬移，自带环境无须配置；不写注册表，删除文件夹即可卸载
 - **自动配置**： 首次启动会自动下载所需环境与模型（优先使用国内的镜像源以加速下载），如果检查到已经就绪就跳过，不会重复下载（如果需要在无网环境下使用，可以先在有网电脑上启动一次，待下载就绪后将整个整合包的文件夹复制到无网电脑上）
+- **CUDA / CPU 自动部署**：首次启动会查询 `nvidia-smi`。检测到可用 NVIDIA CUDA 时优先部署 `mineru[full]` 和 CUDA 推理依赖，没有 CUDA 时部署基础 CPU/ONNX 路线。部署失败会自动回退到可运行的基础路线。
+- **可选安装目录**：双击 `安装MinerU.bat`（或 `Install-MinerU.bat`），输入目标目录后会复制便携文件并自动启动。安装过程不写注册表、不修改系统 PATH。
 
 ---
 
@@ -24,7 +26,7 @@ MinerU: 把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown 
 ## 快速开始
 
 1. 下载并解压本包到任意目录（**路径使用纯英文，不要包含中文字符**）
-2. 双击 **`启动MinerU.bat`**（或 `Start-MinerU.bat`，两者等价，只是为了防止某些终端对中文支持不好）
+2. 直接双击 **`启动MinerU.bat`**（或 `Start-MinerU.bat`），也可以先双击 **`安装MinerU.bat`** 选择安装目录
 3. 首次启动若缺组件会自动下载，需要选择一下模式（standard模式会下载完全的包体，而如果电脑性能不足，可以选择basic模式，只会下载较小的模型），等它跑完
 4. 弹出菜单后输入1再回车，打开对应网址即可使用；或者选择2，在命令行模型下给出文件夹路径一次解析整个文件夹内的所有文档
 
@@ -40,6 +42,37 @@ MinerU: 把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown 
 
 也可以直接把 PDF 拖到 `启动MinerU.bat` 上，跳过菜单直接解析
 
+## CUDA 部署与验证
+
+在 Windows x64 NVIDIA 机器上，首次部署会通过 `nvidia-smi` 检测 CUDA。检测到显卡后，启动器会安装 `mineru[full]`，并从 PyTorch CUDA 源补齐 `torch` 与 `torchvision`。部署完成前会检查 `torch.cuda.is_available()`，避免把 CPU 版 Torch 当成 CUDA 环境使用。
+
+完整测试流程如下：
+
+```bat
+Install-MinerU.bat
+```
+
+在安装脚本中选择目标目录。安装完成后运行：
+
+```bat
+启动MinerU.bat
+```
+
+选择菜单 `[5]` 并下载 `standard` 模型，然后用菜单 `[2]` 解析 PDF。日志中出现下面两行表示 standard 的 VLM 已使用 CUDA：
+
+```text
+lmdeploy device is: cuda
+lmdeploy backend is: turbomind
+```
+
+也可以直接检查当前运行时：
+
+```bat
+runtime\python\python.exe -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
+```
+
+如果输出中的 `torch.cuda.is_available()` 为 `False`，请重新运行启动器的组件补齐流程。安装器会从 `https://download.pytorch.org/whl/cu128` 安装 CUDA 版 Torch。
+
 ---
 
 ## 目录结构
@@ -48,6 +81,8 @@ MinerU: 把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown 
 MinerU/
 ├─ 启动MinerU.bat            # 一键入口（中文名，方便双击）
 ├─ Start-MinerU.bat          # 同上（ASCII 名，方便命令行/脚本调用）
+├─ 安装MinerU.bat            # 选择目录并复制便携包后自动启动
+├─ Install-MinerU.bat        # 上面的 ASCII 入口
 ├─ README.md                 # 本文件
 ├─ LICENSE-MinerU.md         # MinerU 官方许可证（再分发请保留）
 ├─ .gitignore               # 分发用忽略规则，避免模型文件入库
@@ -57,13 +92,15 @@ MinerU/
 │  ├─ launcher.py            #   交互菜单、横幅、自检 [4]、补齐 [5]、升级 [6]
 │  ├─ bootstrap.py           #   首启自举：装依赖 + 下模型
 │  ├─ pkg_info.py            #   所需环境与模型的检查结果
+│  ├─ hardware.py            #   CUDA / CPU 检测与部署模式记录
 │  ├─ env_setup.py           #   环境隔离：所有可写路径重定向进包内
 │  ├─ uikit.py               #   控制台输出保险：按窗口宽度安全折行（见文件头注释）
 │  ├─ cli.py                 #   命令行转发壳
 │  └─ bin/*.bat              #   mineru / mineru-kit / mineru-api 等命令外壳
 │
 ├─ scripts/
-│  └─ bootstrap_python.ps1   # 步骤 0：下载便携 CPython（纯 ASCII，只输出英文）
+│  ├─ bootstrap_python.ps1   # 步骤 0：下载便携 CPython（纯 ASCII，只输出英文）
+│  └─ install_portable.ps1  # 选择目录、复制文件并自动启动
 │
 ├─ skills/
 │  └─ mineru-portable/       # Agent Skill（已适配本包，见「在 AI Agent 中使用」）

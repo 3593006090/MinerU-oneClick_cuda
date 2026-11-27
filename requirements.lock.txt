@@ -1,9 +1,9 @@
-# MinerU 4.1.3 便携包 —— 经验证的依赖版本锁定表
+# MinerU 4.0.10 便携包 —— 经验证的依赖版本锁定表
 #
 # 由包内 pip freeze 生成（菜单 [6] 升级 MinerU 时自动重新生成）。
 # 生成环境：Windows AMD64 / CPython 3.12.15
 # 使用：runtime\python\python.exe -m pip install -r requirements.lock.txt
-# 不想锁版本时可改用：pip install mineru==4.1.3
+# 不想锁版本时可改用：pip install mineru==4.0.10
 aiofiles==25.1.0
 aiosqlite==0.22.1
 annotated-doc==0.0.5
@@ -19,7 +19,7 @@ cobble==0.1.4
 colorama==0.4.6
 cryptography==50.0.2
 distro==1.9.0
-docvortex==0.6.8
+docvortex==0.6.26
 et_xmlfile==2.0.0
 fastapi==0.142.2
 fastapi_offline==1.7.7
@@ -53,10 +53,10 @@ MarkupSafe==3.0.4
 mathml2omml==0.0.2
 mdurl==0.1.2
 metafile-render==0.3.0
-mineru==4.1.3
-mineru-llama-cpp==0.2.0
+mineru==4.0.10
+mineru-llama-cpp==0.2.3
 mineru-magika==1.0.3
-mineru_vl_utils==2.0.8
+mineru_vl_utils==2.0.9
 ml_dtypes==0.6.0
 modelscope==1.40.1
 modelscope-hub==0.4.5

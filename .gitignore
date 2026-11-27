@@ -42,6 +42,8 @@
 /data/doclib.db-wal
 /data/doclib.db-shm
 /data/doclib.endpoint.json
+/data/.device_mode
+/data/install.json
 
 # --- 可再生的编译产物（解释器用到时会自己重建）------------------------------
 #     打包时已从这里清出 230 MB（11714 个文件）。

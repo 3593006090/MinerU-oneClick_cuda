@@ -19,6 +19,8 @@ import socket
 import sys
 from pathlib import Path
 
+import hardware
+
 # 包根目录（本文件位于 <包根>/app/ 下）
 ROOT: Path = Path(__file__).resolve().parent.parent
 PYTHON_DIR: Path = ROOT / "runtime" / "python"
@@ -87,6 +89,11 @@ def build_env() -> dict[str, str]:
     path_parts = [str(ROOT / "app" / "bin"), str(PYTHON_DIR), str(PYTHON_DIR / "Scripts")]
     env["PATH"] = os.pathsep.join(path_parts + [env.get("PATH", "")])
 
+    # Keep the selected backend explicit for MinerU and its child processes.
+    # The marker is written after the first bootstrap detection. Before that,
+    # detect live so a copied package adapts to the new computer automatically.
+    device_mode = hardware.detect().mode
+
     env.update(
         {
             # ---- MinerU 自身 ----
@@ -112,6 +119,7 @@ def build_env() -> dict[str, str]:
             "HF_HUB_DISABLE_TELEMETRY": "1",
             "MODELSCOPE_TELEMETRY": "off",
             "DO_NOT_TRACK": "1",
+            "MINERU_DEVICE_MODE": device_mode,
         }
     )
 

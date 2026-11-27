@@ -18,6 +18,7 @@ from pathlib import Path
 
 import bootstrap
 import env_setup
+import hardware
 import pkg_info
 from env_setup import DATA_DIR, MODELS_DIR, OUTPUT_DIR, PYTHON_EXE, ROOT
 from pkg_info import (
@@ -426,11 +427,13 @@ def action_selfcheck() -> None:
     small, vlm = models_ready()
     print("[4] 模型          :")
     print(f"      小模型 (basic 档)  : {'就绪' if small else '缺失'}  {SMALL_MODEL_DIR}")
-    for name in missing_files(SMALL_MODEL_DIR, SMALL_MODEL_FILES):
-        print(f"          缺少 {name}")
+    if not small:
+        for name in missing_files(SMALL_MODEL_DIR, SMALL_MODEL_FILES):
+            print(f"          缺少 {name}")
     print(f"      版面 VLM (standard): {'就绪' if vlm else '缺失'}  {VLM_MODEL_DIR}")
-    for name in missing_files(VLM_MODEL_DIR, VLM_MODEL_FILES):
-        print(f"          缺少 {name}")
+    if not vlm:
+        for name in missing_files(VLM_MODEL_DIR, VLM_MODEL_FILES):
+            print(f"          缺少 {name}")
     if VLM_MODEL_DIR.is_dir() and not (VLM_MODEL_DIR / ".mineru_complete").is_file():
         print("          缺少 .mineru_complete 标记（会被判定为未就绪）")
     print(f"      模型总体积        : {human(dir_size(MODELS_DIR))}")
@@ -449,6 +452,8 @@ def action_selfcheck() -> None:
         print(f"      {env_setup.vlm_path_blocker()}")
 
     print("[7] 硬件与加速    :")
+    device = hardware.detect()
+    print(f"      部署模式          : {hardware.summary(device)}")
     print(f"      CPU 逻辑核数      : {os.cpu_count()}")
     print(f"      MINERU_DEVICE_MODE: {os.environ.get('MINERU_DEVICE_MODE', '(未设置 → 自动)')}")
     devices = vulkan_devices()
