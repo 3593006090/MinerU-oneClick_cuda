@@ -1,5 +1,9 @@
 # MinerU 4.0.10 便携版（Windows x64）
 
+> 本项目引用并基于 [artless-artist/MinerU-oneClick](https://github.com/artless-artist/MinerU-oneClick) 开发。感谢原作者提供 Windows 便携部署、自动配置和启动器基础实现。
+>
+> 本项目保留原项目的开源许可证和版权声明，并在此基础上增加 CUDA/CPU 自动部署、安装目录选择和 CUDA Torch 校验。使用、再分发和修改本项目时，请同时遵守仓库中的 [LICENSE](LICENSE) 及上游 MinerU 的许可证条款。
+
 MinerU: 把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown 等格式，便于AI进行解析的开源项目，源项目地址：[opendatalab/MinerU](https://github.com/opendatalab/MinerU)
 
 本项目为 MinerU的 Windows版本免安装整合包，内置一键启动、环境自检，**首次启动时自动补齐组件**（Python 依赖 + 模型权重），不含任何对 MinerU 源码的修改。
