@@ -1,100 +1,171 @@
-param()
-$ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
-$runtime = Join-Path $root 'runtime'
-$work = Join-Path $runtime 'bootstrap'
-$logs = Join-Path $root 'data\logs'
-$temp = Join-Path $root 'data\temp'
-New-Item -ItemType Directory -Force -Path $work,$logs,$temp | Out-Null
-$log = Join-Path $logs 'python-bootstrap.log'
-$env:TEMP = $temp
-$env:TMP = $temp
-'PYTHONHOME','PYTHONPATH','PYTHONSTARTUP' | ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
-$env:PYTHONNOUSERSITE = '1'
-$matrix = Get-Content -LiteralPath (Join-Path $root 'cuda-matrix.json') -Raw | ConvertFrom-Json
-$dest = Join-Path $runtime 'python'
-$exe = Join-Path $dest 'python.exe'
-$archive = Join-Path $work 'cpython-windows-amd64.tar.gz.part'
-$curl = Join-Path $env:SystemRoot 'System32\curl.exe'
-$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-function Note($message) {
-    Add-Content -LiteralPath $log -Encoding UTF8 -Value ("{0:o} {1}" -f (Get-Date),$message)
-    Write-Host $message
-}
-function Test-Python($path) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
-    $actual = & $path -B -I -c "import platform, struct, ssl, ensurepip; print(platform.python_version(), struct.calcsize('P') * 8)"
-    return ($LASTEXITCODE -eq 0 -and $actual -eq "$($matrix.python) 64")
-}
-function Test-Archive {
-    if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or
-        (Get-Item -LiteralPath $archive).Length -lt 40000000) { return $false }
+<#
+  MinerU portable package -- step 0 bootstrap.
 
-    $stream = [IO.File]::OpenRead($archive)
-    try {
-        $sha = [Security.Cryptography.SHA256]::Create()
+  Downloads a portable CPython (python-build-standalone) into runtime\python.
+  This is the ONLY step that has to happen before any Python exists, which is
+  why it lives in PowerShell instead of app\bootstrap.py.
+
+  Encoding note: this file is intentionally PURE ASCII and prints English only.
+  cmd.exe parses .bat files as OEM (936/GBK on zh-CN Windows) and PowerShell 5.1
+  reads .ps1 as ANSI unless a UTF-8 BOM is present, so non-ASCII text here is a
+  needless encoding risk.  All Chinese UI text is printed afterwards by
+  app\bootstrap.py and app\launcher.py.
+
+  Usage (normally called automatically by ..\Start-MinerU.bat):
+      powershell -NoProfile -ExecutionPolicy Bypass -File scripts\bootstrap_python.ps1
+  Options:
+      -TargetDir <dir>   install into <dir>\python instead of <root>\runtime
+      -Force             re-download even if a runtime is already present
+#>
+param(
+    [string]$TargetDir = "",
+    [switch]$Force
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+# --- pinned release: keep in sync with requirements.lock.txt / README -------
+$PyVersion = '3.12.15'
+$PyTag     = '20261003'
+$PyFile    = 'cpython-3.12.15%2B20261003-x86_64-pc-windows-msvc-install_only.tar.gz'
+$MinBytes  = 40000000
+
+# --- download sources, tried in order (China-first, GitHub last) -----------
+# The UA below is load-bearing, not cosmetic.  mirrors.ustc.edu.cn sits behind a
+# WAF that answers 403 to the UA Invoke-WebRequest sends by default
+# ("Mozilla/5.0 (... WindowsPowerShell/5.1.x)") and to an empty UA, while serving
+# the very same file to a plain curl UA.  Without -UserAgent the only working
+# China mirror silently drops out of the list and every fresh install rides on
+# github.com -- the least reliable hop for domestic users.
+#
+# nju was dropped on purpose: mirror.nju.edu.cn mirrors this repo's tag
+# directories but leaves them empty, so it can only ever answer 404 and costs a
+# wasted round trip on every first run.
+$UserAgent = 'curl/8.4.0'
+$Sources = @(
+    "https://mirrors.ustc.edu.cn/github-release/astral-sh/python-build-standalone/$PyTag/$PyFile",
+    "https://github.com/astral-sh/python-build-standalone/releases/download/$PyTag/$PyFile"
+)
+
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root      = Split-Path -Parent $ScriptDir
+if ([string]::IsNullOrWhiteSpace($TargetDir)) { $TargetDir = Join-Path $Root 'runtime' }
+
+$Dest  = Join-Path $TargetDir 'python'
+$PyExe = Join-Path $Dest 'python.exe'
+
+# Deleting a just-downloaded / just-extracted tree can hit a transient sharing
+# violation (indexer, Defender, or a recycle-bin interception layer), and a
+# silenced failure would leave ~45 MB of leftovers inside the package. So the
+# helper below retries, and callers report when it ultimately fails.
+function Remove-Tree([string]$Path) {
+    for ($i = 1; $i -le 5; $i++) {
+        if (-not (Test-Path $Path)) { return $true }
         try {
-            $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '')
-            return ($digest -eq $matrix.python_sha256)
-        } finally { $sha.Dispose() }
-    } finally { $stream.Dispose() }
-}
-$lock = $null
-$stage = $null
-try {
-    for ($i = 0; $i -lt 600 -and $null -eq $lock; $i++) {
-        try { $lock = [IO.File]::Open((Join-Path $work 'python.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
-        catch [IO.IOException] { Start-Sleep -Milliseconds 500 }
-    }
-    if ($null -eq $lock) { throw 'Timed out waiting for another Python installation.' }
-    if (Test-Python $exe) { Note "Portable Python $($matrix.python) already ready."; exit 0 }
-    if (-not [Environment]::Is64BitOperatingSystem) { throw 'Windows x64 is required.' }
-    $tag = $matrix.python_release
-    $file = "cpython-$($matrix.python)%2B$tag-x86_64-pc-windows-msvc-install_only.tar.gz"
-    $sources = @(
-        "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/$tag/$file",
-        "https://mirrors.ustc.edu.cn/github-release/astral-sh/python-build-standalone/$tag/$file",
-        "https://github.com/astral-sh/python-build-standalone/releases/download/$tag/$file"
-    )
-    foreach ($url in $sources) {
-        if (Test-Archive) { break }
-        $offset = if (Test-Path -LiteralPath $archive) { (Get-Item -LiteralPath $archive).Length } else { 0 }
-        Note "Downloading $url (resume offset: $offset bytes)"
-        & $curl -q --location --fail --show-error --silent --connect-timeout 8 --speed-time 25 --speed-limit 1024 --continue-at - --output $archive $url 2>> $log
-        $code = $LASTEXITCODE
-        if (Test-Archive) { break }
-        if ($code -in 0,33) {
-            Note "Archive size, hash or HTTP range invalid. Retrying this source from byte zero."
-            if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
-            & $curl -q --location --fail --show-error --silent --connect-timeout 8 --speed-time 25 --speed-limit 1024 --output $archive $url 2>> $log
-            if ($LASTEXITCODE -eq 0 -and -not (Test-Archive)) { Remove-Item -LiteralPath $archive -Force }
+            Remove-Item $Path -Recurse -Force -ErrorAction Stop
+            return $true
+        } catch {
+            Start-Sleep -Milliseconds (200 * $i)
         }
     }
-    if (-not (Test-Archive)) { throw "No source produced the expected archive. Check the network or place the official archive at $archive." }
-    $stage = Join-Path $work ("stage-" + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $stage | Out-Null
-    & $tar -xzf $archive -C $stage 2>> $log
-    if ($LASTEXITCODE -ne 0) { throw 'CPython extraction failed.' }
-    $extracted = Join-Path $stage 'python'
-    if (-not (Test-Python (Join-Path $extracted 'python.exe'))) { throw 'Extracted CPython failed verification.' }
-    if (Test-Path -LiteralPath $dest) {
-        $backup = Join-Path $runtime ("python-backup-" + [guid]::NewGuid().ToString('N'))
-        [IO.Directory]::Move($dest, $backup)
-        try { [IO.Directory]::Move($extracted, $dest) }
-        catch { [IO.Directory]::Move($backup, $dest); throw }
-    } else { [IO.Directory]::Move($extracted, $dest) }
-    Remove-Item -LiteralPath $archive -Force
-    Note "Portable Python $($matrix.python) ready at $dest"
+    return (-not (Test-Path $Path))
+}
+
+if ((Test-Path $PyExe) -and (-not $Force)) {
+    Write-Host "  [skip] Python runtime already present: $PyExe"
     exit 0
-} catch {
-    Note "ERROR: $($_.Exception.Message)"
-    exit 1
-} finally {
-    if ($stage -and (Test-Path -LiteralPath $stage)) {
-        $resolved = (Resolve-Path -LiteralPath $stage).Path
-        if ([IO.Path]::GetDirectoryName($resolved) -eq $work -and $resolved -match '[\\/]stage-[0-9a-f]{32}$') {
-            Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction Continue
-        }
-    }
-    if ($null -ne $lock) { $lock.Dispose() }
 }
+
+Write-Host ""
+Write-Host "  =============================================================="
+Write-Host "   First run: portable Python $PyVersion runtime is required."
+Write-Host "   It will be downloaded now, about 47 MB."
+Write-Host "  =============================================================="
+Write-Host ""
+
+# --- work inside the package dir so nothing is left in the host temp -------
+$CacheDir = Join-Path $Root '_cache'
+New-Item -ItemType Directory -Path $CacheDir -Force | Out-Null
+$Archive  = Join-Path $CacheDir ("cpython-$PyVersion-windows.tar.gz")
+
+[void](Remove-Tree $Archive)
+
+$Downloaded = $false
+foreach ($url in $Sources) {
+    Write-Host "  [downloading] $url"
+    try {
+        Invoke-WebRequest -Uri $url -OutFile $Archive -UseBasicParsing -TimeoutSec 1800 -UserAgent $UserAgent
+        $len = (Get-Item $Archive).Length
+        if ($len -ge $MinBytes) {
+            Write-Host ("  [ok] got {0:N1} MB" -f ($len / 1MB))
+            $Downloaded = $true
+            break
+        }
+        Write-Host ("  [warn] file too small, {0} bytes -- trying next source" -f $len)
+    } catch {
+        Write-Host "  [warn] $($_.Exception.Message)"
+    }
+}
+
+if (-not $Downloaded) {
+    Write-Host ""
+    Write-Host "  [error] Could not download the Python runtime from any source."
+    Write-Host "          Check the network, or use the full offline package"
+    Write-Host "          instead -- see README, section 'offline bundle'."
+    Write-Host ""
+    [void](Remove-Tree $CacheDir)
+    exit 1
+}
+
+# --- extract (bsdtar ships with Windows 10 1803+) --------------------------
+$Tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+if (-not (Test-Path $Tar)) {
+    Write-Host "  [error] tar.exe not found. Windows 10 1803 or newer is required."
+    [void](Remove-Tree $CacheDir)
+    exit 1
+}
+
+$Stage = Join-Path $CacheDir 'stage'
+[void](Remove-Tree $Stage)
+New-Item -ItemType Directory -Path $Stage -Force | Out-Null
+
+Write-Host "  [extracting] ..."
+& $Tar -xzf $Archive -C $Stage
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  [error] tar failed with exit code $LASTEXITCODE"
+    [void](Remove-Tree $CacheDir)
+    exit 1
+}
+
+# the archive contains a single top-level "python" directory
+$Extracted = Join-Path $Stage 'python'
+if (-not (Test-Path (Join-Path $Extracted 'python.exe'))) {
+    Write-Host "  [error] unexpected archive layout: python\python.exe not found"
+    [void](Remove-Tree $CacheDir)
+    exit 1
+}
+
+New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
+[void](Remove-Tree $Dest)
+Move-Item -Path $Extracted -Destination $Dest
+
+# --- verify ----------------------------------------------------------------
+Write-Host "  [verifying] ..."
+$version = & $PyExe -c "import sys; print(sys.version.split()[0])" 2>&1
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  [error] the interpreter failed to run: $version"
+    [void](Remove-Tree $CacheDir)
+    exit 1
+}
+
+# --- tidy up: leave no build leftovers inside the package ------------------
+if (-not (Remove-Tree $CacheDir)) {
+    Write-Host "  [warn] could not remove $CacheDir -- please delete it by hand."
+} elseif (Test-Path $CacheDir) {
+    Write-Host "  [warn] $CacheDir still exists -- please delete it by hand."
+}
+
+Write-Host "  [done] Python $version ready at $Dest"
+Write-Host ""
+exit 0

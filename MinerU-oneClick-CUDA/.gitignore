@@ -1,7 +1,77 @@
-/runtime/*
-!/runtime/.gitkeep
-/data/*
-!/data/.gitkeep
-/output/*
-!/output/.gitkeep
+# ============================================================================
+#  MinerU GPU 版 —— 分发用 .gitignore
+#
+#  原则：仓库里只保留「不可再生、由人编写」的文件；
+#        凡是能从官网/镜像重新拉的、运行时自动生成的，一律忽略。
+#
+#  与 CPU 版的差别：多了 CUDA/Torch 的缓存目录，以及部署模式的记录文件。
+#  完整可用的包 ≈ 5 GB（CUDA 版 torch 本身就有 2.5 GB），仓库 ≈ 100 KB。
+# ============================================================================
+
+# --- 便携 Python 运行时（步骤 0：scripts/bootstrap_python.ps1 自动下载）-----
+/runtime/
+
+# --- 模型权重（步骤 2：app/bootstrap.py 从 ModelScope 自动下载）-------------
+/data/models/
+/data/hf-cache/
+/data/ms-cache/
+
+# --- 运行期产物：日志 / 临时文件 / WebUI 缓存 / 隔离的 AppData ---------------
+#     这些目录由 app/env_setup.py 的 ensure_dirs() 在启动时自动重建，
+#     所以完全可以不入库。
+/data/logs/
+/data/temp/
+/data/gradio/
+/data/appdata/
+/data/localappdata/
+/data/LocalLow/
+/data/models/.locks/
+/output/
+/_tmp/
+/_cache/
+
+# --- GPU 版新增：CUDA / Torch 编译缓存 ---------------------------------------
+#     CUDA JIT 缓存默认写 %APPDATA%\NVIDIA\ComputeCache，本包重定向到这里；
+#     它是"第二次启动变快"的原因，但属于本机产物，不入库。
+/data/cuda-cache/
+/data/torch-cache/
+/data/numba-cache/
+
+# --- 本机部署模式记录（cuda / generic）--------------------------------------
+#     换台机器就该重新判断，不入库。
+/data/.gpu_profile
+
+# --- 托管服务的单实例锁（api_server 起 WebUI 时写在根目录）------------------
+/.mineru-service.lock
+/.mineru-service.lock.*
+
+# --- 文档库（doclib）运行期状态 --------------------------------------------
+/data/doclib/
+/data/doclib.db
+/data/doclib.db-wal
+/data/doclib.db-shm
+/data/doclib.endpoint.json
+
+# --- 全量冻结表只在本机有意义（CUDA 版本随机器变）---------------------------
+/requirements.freeze.txt
+
+# --- 可再生的编译产物（解释器用到时会自己重建）------------------------------
 __pycache__/
+*.py[cod]
+*.pdb
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# --- 编辑器 / 系统杂物 ------------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.log
+~$*
+
+# --- 本机临时文件 -----------------------------------------------------------
+/tmp/
+/temp/

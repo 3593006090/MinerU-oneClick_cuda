@@ -1,49 +1,69 @@
 # MinerU-oneClick CUDA 便携版
 
-在 Windows x64 上用 MinerU 将 PDF、图片和 Office 文档转为 Markdown。独立的 CUDA 版自带启动器，首次运行会在包内准备 Python、所需依赖和模型。基础版本为 MinerU 4.1.3，CUDA 环境使用 PyTorch 2.9.1 和 torchvision 0.24.1 的 cu128 构建。
+在 Windows x64 上用 [MinerU](https://github.com/opendatalab/MinerU) 把 PDF、图片和 Office 文档转成 Markdown。**免安装、整包可搬移、首启自动补齐组件**，不改动 MinerU 任何源码。
 
-## 快速开始
+仓库里有两套互不干扰的便携包：
 
-1. 下载此仓库的 ZIP 并解压，打开 [MinerU-oneClick-CUDA](MinerU-oneClick-CUDA)。建议使用短英文路径，例如 `D:\Tools\MinerU-CUDA`。
-2. 双击 [启动MinerU-CUDA.bat](MinerU-oneClick-CUDA/启动MinerU-CUDA.bat) 或 [Start-MinerU-CUDA.bat](MinerU-oneClick-CUDA/Start-MinerU-CUDA.bat)。首次准备需要联网，CUDA 版 PyTorch wheel 单独约 2.9 GB。
-3. 菜单选 `[1]` 启动 WebUI，再打开窗口显示的本地网址。也可使用 `[2]` 解析，或把文件直接拖到启动批处理。默认解析结果位于包内的 `output`。
+| 目录 | 后端 | 适用 |
+| --- | --- | --- |
+| [`MinerU-oneClick-CUDA/`](MinerU-oneClick-CUDA) | **Torch + CUDA**（小模型）/ **LMDeploy + CUDA**（版面 VLM） | 有 NVIDIA 显卡，要让 WebUI 真正跑在 GPU 上 |
+| 仓库根目录（`Start-MinerU.bat` 等） | ONNX + DirectML（小模型）/ llama.cpp（VLM） | 无独显，或想走 CPU 路线 |
 
-| 菜单 | 用途 |
+## 快速开始（CUDA 版）
+
+1. 下载仓库 ZIP 解压，进入 [`MinerU-oneClick-CUDA`](MinerU-oneClick-CUDA)。建议放在短英文路径，例如 `D:\Tools\MinerU_gpu`。
+2. 双击 [`启动MinerU_gpu.bat`](MinerU-oneClick-CUDA/启动MinerU_gpu.bat) 或 [`Start-MinerU_gpu.bat`](MinerU-oneClick-CUDA/Start-MinerU_gpu.bat)，也可以把文件直接拖到它的图标上。
+3. 首次启动需要联网：便携 CPython 约 45 MB → 依赖约 1.2 GB → CUDA 版 PyTorch 约 2.5 GB → 模型 1–3 GB（按档位），合计约 13 分钟。
+4. 准备好后菜单 **[1]** 打开 WebUI（<http://127.0.0.1:7860>），拖入文档即可解析，结果在包的 `output` 目录。
+
+| 菜单 | 作用 |
 | --- | --- |
-| `[1]` / `[2]` / `[3]` | 打开 WebUI、解析文件、进入 MinerU 命令行 |
-| `[4]` | 检查 CUDA、依赖和模型，结果保留到按回车返回 |
-| `[5]` | 检查及补齐依赖和模型，可选择解析档位 |
-| `[6]` / `[7]` | 切换设备模式、升级 MinerU |
+| `[1]` | 打开 WebUI（推荐） |
+| `[2]` | 命令行解析向导 |
+| `[3]` | MinerU 命令行 |
+| `[4]` | 环境自检 / 模型校验 |
+| `[5]` | 检查并补齐依赖、CUDA torch、模型 |
+| `[6]` | 升级 MinerU（只换程序，不动模型） |
+| `[7]` | **CUDA 诊断**：显卡 / 驱动上限 / torch / 2048² 矩阵乘实算 |
 | `[0]` | 退出 |
 
-## 设备模式与命令行
+也可单独运行 [`诊断CUDA.bat`](MinerU-oneClick-CUDA/诊断CUDA.bat)（或 `Check-CUDA.bat`）：只读、不安装任何东西。
 
-- `auto` 为默认模式。实际 CUDA 张量运算通过时使用 Torch / CUDA，否则回退 ONNX / CPU。
-- `cuda` 强制使用 CUDA，自检失败时返回非零退出码。NVIDIA 驱动由宿主机提供。
-- `cpu` 强制 CPU，适用于无 NVIDIA GPU 或排查问题。
+## 怎么确认真的在用 CUDA
 
-在 `MinerU-oneClick-CUDA` 目录下执行以下命令。
+只看两行。别被 `DmlExecutionProvider` 误导——Windows 上 ONNX 小模型走 DirectML 是上游设计，与 CUDA 是两条并存的通道：
 
-```bat
-Start-MinerU-CUDA.bat --device cuda --check
-Start-MinerU-CUDA.bat --device auto --repair
-Start-MinerU-CUDA.bat --device cpu --webui
-Start-MinerU-CUDA.bat --device auto --tier basic "D:\待解析\示例 文档.pdf"
-Start-MinerU-CUDA.bat --run mineru-kit parse "D:\待解析\示例 文档.pdf" -o output --tier basic
+```
+torch.cuda      : 可用 -> NVIDIA GeForce RTX 3070
+GPU 实算测试    : 通过（2048² 矩阵乘 11.9 ms/次）
 ```
 
-默认档位为 `basic`，支持带空格和中文的文件路径。使用 `standard` 或 `advanced` 时请把包放在短英文路径下，以兼容 Windows 原生 VLM。持久设置在 [settings.json](MinerU-oneClick-CUDA/settings.json)，日志在包内 `data/logs`。
+`GPU 实算测试` 会真的跑一次矩阵乘并计时，不是"import 成功"就算过。
 
-## 验证与维护
+## 已验证环境
 
-版本标签 cuda-portable-v1.0.0 修复了部分 Windows PowerShell 环境缺少 Get-FileHash 时的首次安装问题。普通 Python 依赖优先使用 PyPI，失败后切换到国内镜像。
+Windows x64 / RTX 3070 8 GB / 驱动 621.40（驱动 CUDA 上限 13.5）/ MinerU 4.1.3 / torch 2.11.0+cu128 / LMDeploy 0.18.0。
 
-已在 Windows x64、RTX 3070 和 621.40 驱动上验证真实 CUDA 张量运算、PDF 解析、CPU 回退和本地 WebUI。可选 Full 环境通过安装和 Basic 解析检查。Standard / Advanced 的 VLM 推理仍待专项验证。
+实测：15 页含公式与表格的论文，standard 档 30.5 s 出 360 行 Markdown（0.49 页/秒）；basic 档（ONNX/DirectML）回归通过；WebUI 约 70 s 就绪、HTTP 200；同一输入两次解析产物逐字节一致。
 
-- [详细安装、配置与排障](MinerU-oneClick-CUDA/README-CUDA.md)
-- [CUDA 版本矩阵](MinerU-oneClick-CUDA/cuda-matrix.json)
-- [验收报告](MinerU-oneClick-CUDA/TEST-RESULTS.md)
+## 已知限制
 
-仓库根目录原有启动与安装脚本的说明见[旧版 README](https://github.com/3593006090/MinerU-oneClick_cuda/blob/db16cea28766033192abe7c90f15e4b49d4a9130/README.md)。
+- **8 GB 显存**跑 standard 可用，但同时开游戏/浏览器可能 OOM，建议分页解析或降档 basic。
+- 启动日志里的 `[TM][ERROR] Warm-up for 8320 tokens failed with status 6` 可忽略：TurboMind 预热 KV cache 不足后会按实际显存缩容继续，只要后面出现 `VLM Predict` 进度条即为正常。
+- 包路径含非 ASCII 时 CUDA/LMDeploy 路线正常；一旦回退到 llama.cpp 则只能用 basic 档（原生库限制）。
+- `%LOCALAPPDATA%\Google\YAPF\` 会有几 KB pickle 残留（yapf 走系统 API 取缓存目录，环境变量重定向管不到），删除整包后需手工清理。
+
+## 文档
+
+- [CUDA 版完整说明：安装、排障、CUDA 如何接上](MinerU-oneClick-CUDA/README.md)
+- [便携整合包技术报告](docs/MinerU-oneClick便携整合包_技术报告.md)
+- [安装测试记录](docs/MinerU-oneClick_cuda测试分支_安装测试记录.md)
+- [缺陷修复与复测记录](docs/MinerU-oneClick_cuda测试分支_修复与复测记录.md)
+
+## 版本说明
+
+本仓库曾发布 `cuda-portable-v1.0.0`（另一套独立实现的 CUDA 便携包，入口 `Start-MinerU-CUDA.bat`、带 `settings.json` 与设备模式切换）。本版以同一目标重写：入口改为 `启动MinerU_gpu.bat`，CUDA 是否生效由一次真实矩阵乘判定，并修掉了首启镜像源 UA 与推理时联网校验两处阻断问题。旧实现仍可在 git 历史与标签 `cuda-portable-v1.0.0` 中取用。
+
+仓库根目录原有的 CPU 版启动与安装脚本未改动，其说明见[旧版 README](https://github.com/3593006090/MinerU-oneClick_cuda/blob/db16cea28766033192abe7c90f15e4b49d4a9130/README.md)。
 
 本项目基于 [artless-artist/MinerU-oneClick](https://github.com/artless-artist/MinerU-oneClick) 的 Windows 便携部署方案，使用 [OpenDataLab MinerU](https://github.com/opendatalab/MinerU) 的官方包。使用和再分发请遵守 [LICENSE](LICENSE) 及上游组件的许可证。

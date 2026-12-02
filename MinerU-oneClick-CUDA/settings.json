@@ -1,6 +1,0 @@
-{
-  "device": "auto",
-  "tier": "basic",
-  "cuda_visible_devices": null,
-  "full": false
-}

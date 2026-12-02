@@ -1,0 +1,20 @@
+# MinerU GPU 版 —— 声明式依赖清单
+#
+# 与 CPU 版 requirements.lock.txt 的区别
+#   那份是 pip freeze 的「结果」，逐项钉死 120 个包，追求逐字节复现；
+#   这份是「意图」：要 mineru 的 full extra（Windows 上 = Torch + LMDeploy），
+#   具体版本交给 pip 解析，torch 的 CUDA 变体由 app\bootstrap.py 单独安装。
+#
+# 为什么不锁死全量版本
+#   torch / lmdeploy 的 wheel 必须与本机驱动支持的 CUDA 对齐。锁成 cu128 在只支持
+#   cu121 的机器上会直接装不上，锁死反而更脆。需要「与某次成功部署完全一致」时，
+#   看 requirements.freeze.txt（菜单 [6] 升级时自动重生成）。
+#
+# 使用
+#   runtime\python\python.exe -m pip install -r requirements.gpu.txt
+#   只装依赖，不会替换 CUDA 版 torch；那一步由 app\bootstrap.py --tier ... 负责。
+#
+# 若本机 pip 源没有 lmdeploy 的 Windows wheel，bootstrap 会自动退到
+# mineru[torch]（仅 Torch），VLM 改用 llama.cpp —— 见 README「常见问题」。
+
+mineru[full]==4.1.3
