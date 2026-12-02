@@ -4,6 +4,8 @@ MinerU：把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown
 
 本包是便携整合包（参考 `artless-artist/MinerU-oneClick` 的结构与实现方法）的 **CUDA 变体**：同样免安装、整包可搬移、首启自动补齐组件、不含任何对 MinerU 源码的修改——区别在于它把 MinerU 切到**真正走 CUDA 的推理路径**，WebUI 里选 standard 档就是 GPU 在算。
 
+> 只想快速上手、或想知道每个文件干什么：看[仓库根目录的 README](../README.md)，那里按「如何使用 / 各个文件的作用 / 注意事项」三部分写。本文件保留完整细节（实现原理、13 条 FAQ、升级机制）。
+
 ## 与 CPU 版的差别
 
 | | CPU 版 | 本包（GPU 版） |
@@ -32,7 +34,7 @@ MinerU：把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown
 1. 把整个文件夹解压到任意目录（建议纯英文路径）。
 2. 双击 **`启动MinerU_gpu.bat`**（等价入口：`Start-MinerU_gpu.bat`）。
 3. 首次启动会依次自动完成：
-   - 下载便携 CPython 3.12.15（约 47 MB）
+   - 下载便携 CPython 3.12.15（约 45 MB）
    - 安装 `mineru[full]`（Torch + LMDeploy，走国内镜像）
    - **从 PyTorch 官方源重装 CUDA 版 torch**（约 2.5 GB，直连 download.pytorch.org）
    - 按档位下载模型（basic 约 1 GB / standard 约 2–3 GB，ModelScope；Torch 权重通常比 ONNX 略大）
@@ -86,7 +88,7 @@ MinerU 4.1 在 Windows 上的默认组合是 **ONNX/DirectML + llama.cpp**，这
 ## 目录结构
 
 ```text
-MinerU-oneClick_cuda/
+MinerU-oneClick-CUDA/
 ├─ 启动MinerU_gpu.bat        # 一键入口（中文名，方便双击）
 ├─ Start-MinerU_gpu.bat      # 同上（ASCII 名，方便命令行/脚本调用）
 ├─ 诊断CUDA.bat              # CUDA 诊断（中文名）
