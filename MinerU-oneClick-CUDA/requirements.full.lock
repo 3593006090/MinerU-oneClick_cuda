@@ -1,0 +1,5 @@
+# Optional CUDA serving profile (LMDeploy Windows CPython 3.12 wheel).
+-r requirements.torch.lock
+mineru[full]==4.1.3
+lmdeploy==0.18.0
+opencv-python-headless==5.1.0.95

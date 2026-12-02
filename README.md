@@ -1,219 +1,47 @@
-# MinerU 4.0.10 便携版（Windows x64）
+# MinerU-oneClick CUDA 便携版
 
-> 本项目引用并基于 [artless-artist/MinerU-oneClick](https://github.com/artless-artist/MinerU-oneClick) 开发。感谢原作者提供 Windows 便携部署、自动配置和启动器基础实现。
->
-> 本项目保留原项目的开源许可证和版权声明，并在此基础上增加 CUDA/CPU 自动部署、安装目录选择和 CUDA Torch 校验。使用、再分发和修改本项目时，请同时遵守仓库中的 [LICENSE](LICENSE) 及上游 MinerU 的许可证条款。
-
-MinerU: 把 PDF / 图片 / Word / PPT / Excel 等文档转成结构化 Markdown 等格式，便于AI进行解析的开源项目，源项目地址：[opendatalab/MinerU](https://github.com/opendatalab/MinerU)
-
-本项目为 MinerU的 Windows版本免安装整合包，内置一键启动、环境自检，**首次启动时自动补齐组件**（Python 依赖 + 模型权重），不含任何对 MinerU 源码的修改。
-
-本整合包具体特性如下：
-
-- **便携版**：不自带安装程序，双击 `启动MinerU.bat` 就能用；整包可搬移，自带环境无须配置；不写注册表，删除文件夹即可卸载
-- **自动配置**： 首次启动会自动下载所需环境与模型（优先使用国内的镜像源以加速下载），如果检查到已经就绪就跳过，不会重复下载（如果需要在无网环境下使用，可以先在有网电脑上启动一次，待下载就绪后将整个整合包的文件夹复制到无网电脑上）
-- **CUDA / CPU 自动部署**：首次启动会查询 `nvidia-smi`。检测到可用 NVIDIA CUDA 时优先部署 `mineru[full]` 和 CUDA 推理依赖，没有 CUDA 时部署基础 CPU/ONNX 路线。部署失败会自动回退到可运行的基础路线。
-- **可选安装目录**：双击 `安装MinerU.bat`（或 `Install-MinerU.bat`），输入目标目录后会复制便携文件并自动启动。安装过程不写注册表、不修改系统 PATH。
-
----
-
-## 特别注意
-
-- 本整合包为自动下载模型增加了用户选择机制：在首次启动时，需要选择之后使用basic档位或者standard档位，这将决定所下载的文件
-  - 选择前者只会下载小模型，占用体积小，对电脑性能要求低，但是解析效果稍差，而且只有fast与basic两个档位可用
-  - 选择后者则会下载小模型加上VLM模型，占用体积大，对性能要求高，但是在fast与basic两个档位的基础上还能够启用解析效果更好的standard与advanced档位
-  - 在首次启动时选择basic，在之后可以在菜单的“检查并补齐缺失组件”选项中继续下载VLM模型，使用完整功能
-- 虽然本整合包为便携处理，但是尽可能放在纯英文且较短的路径下
-  - 因为项目中的VLM模型依赖 llama.cpp 的 Windows 原生库，无法在中文路径下使用，路径含中文时本包不会使用VLM解析版面，虽然仍能正常工作，且对于纯文本 PDF 效果差不多，但要用完整质量就请放英文路径
-  - 如果路径太长，在解析完成就会出现无法下载的情况，这时文件其实已经就绪了，存放在整合包的output下，只是无法下载；请确保路径与文件名不要超过260个字符，或者在Windows系统中打开长路径设置
+在 Windows x64 上用 MinerU 将 PDF、图片和 Office 文档转为 Markdown。独立的 CUDA 版自带启动器，首次运行会在包内准备 Python、所需依赖和模型。基础版本为 MinerU 4.1.3，CUDA 环境使用 PyTorch 2.9.1 和 torchvision 0.24.1 的 cu128 构建。
 
 ## 快速开始
 
-1. 下载并解压本包到任意目录（**路径使用纯英文，不要包含中文字符**）
-2. 直接双击 **`启动MinerU.bat`**（或 `Start-MinerU.bat`），也可以先双击 **`安装MinerU.bat`** 选择安装目录
-3. 首次启动若缺组件会自动下载，需要选择一下模式（standard模式会下载完全的包体，而如果电脑性能不足，可以选择basic模式，只会下载较小的模型），等它跑完
-4. 弹出菜单后输入1再回车，打开对应网址即可使用；或者选择2，在命令行模型下给出文件夹路径一次解析整个文件夹内的所有文档
+1. 下载此仓库的 ZIP 并解压，打开 [MinerU-oneClick-CUDA](MinerU-oneClick-CUDA)。建议使用短英文路径，例如 `D:\Tools\MinerU-CUDA`。
+2. 双击 [启动MinerU-CUDA.bat](MinerU-oneClick-CUDA/启动MinerU-CUDA.bat) 或 [Start-MinerU-CUDA.bat](MinerU-oneClick-CUDA/Start-MinerU-CUDA.bat)。首次准备需要联网，CUDA 版 PyTorch wheel 单独约 2.9 GB。
+3. 菜单选 `[1]` 启动 WebUI，再打开窗口显示的本地网址。也可使用 `[2]` 解析，或把文件直接拖到启动批处理。默认解析结果位于包内的 `output`。
 
-```
-  [1] 打开网页界面 (WebUI)      ← 推荐，拖拽文件即可解析
-  [2] 解析文件（命令行向导）
-  [3] 打开 MinerU 命令行
-  [4] 环境自检 / 模型校验
-  [5] 检查并补齐缺失组件（依赖 + 模型）
-  [6] 升级 MinerU（只换程序，不动模型）
-  [0] 退出
-```
+| 菜单 | 用途 |
+| --- | --- |
+| `[1]` / `[2]` / `[3]` | 打开 WebUI、解析文件、进入 MinerU 命令行 |
+| `[4]` | 检查 CUDA、依赖和模型，结果保留到按回车返回 |
+| `[5]` | 检查及补齐依赖和模型，可选择解析档位 |
+| `[6]` / `[7]` | 切换设备模式、升级 MinerU |
+| `[0]` | 退出 |
 
-也可以直接把 PDF 拖到 `启动MinerU.bat` 上，跳过菜单直接解析
+## 设备模式与命令行
 
-## CUDA 部署与验证
+- `auto` 为默认模式。实际 CUDA 张量运算通过时使用 Torch / CUDA，否则回退 ONNX / CPU。
+- `cuda` 强制使用 CUDA，自检失败时返回非零退出码。NVIDIA 驱动由宿主机提供。
+- `cpu` 强制 CPU，适用于无 NVIDIA GPU 或排查问题。
 
-在 Windows x64 NVIDIA 机器上，首次部署会通过 `nvidia-smi` 检测 CUDA。检测到显卡后，启动器会安装 `mineru[full]`，并从 PyTorch CUDA 源补齐 `torch` 与 `torchvision`。部署完成前会检查 `torch.cuda.is_available()`，避免把 CPU 版 Torch 当成 CUDA 环境使用。
-
-完整测试流程如下：
+在 `MinerU-oneClick-CUDA` 目录下执行以下命令。
 
 ```bat
-Install-MinerU.bat
+Start-MinerU-CUDA.bat --device cuda --check
+Start-MinerU-CUDA.bat --device auto --repair
+Start-MinerU-CUDA.bat --device cpu --webui
+Start-MinerU-CUDA.bat --device auto --tier basic "D:\待解析\示例 文档.pdf"
+Start-MinerU-CUDA.bat --run mineru-kit parse "D:\待解析\示例 文档.pdf" -o output --tier basic
 ```
 
-在安装脚本中选择目标目录。安装完成后运行：
+默认档位为 `basic`，支持带空格和中文的文件路径。使用 `standard` 或 `advanced` 时请把包放在短英文路径下，以兼容 Windows 原生 VLM。持久设置在 [settings.json](MinerU-oneClick-CUDA/settings.json)，日志在包内 `data/logs`。
 
-```bat
-启动MinerU.bat
-```
+## 验证与维护
 
-选择菜单 `[5]` 并下载 `standard` 模型，然后用菜单 `[2]` 解析 PDF。日志中出现下面两行表示 standard 的 VLM 已使用 CUDA：
+已在 Windows x64、RTX 3070 和 621.40 驱动上验证真实 CUDA 张量运算、PDF 解析、CPU 回退和本地 WebUI。可选 Full 环境通过安装和 Basic 解析检查。Standard / Advanced 的 VLM 推理仍待专项验证。
 
-```text
-lmdeploy device is: cuda
-lmdeploy backend is: turbomind
-```
+- [详细安装、配置与排障](MinerU-oneClick-CUDA/README-CUDA.md)
+- [CUDA 版本矩阵](MinerU-oneClick-CUDA/cuda-matrix.json)
+- [验收报告](MinerU-oneClick-CUDA/TEST-RESULTS.md)
 
-也可以直接检查当前运行时：
+仓库根目录原有启动与安装脚本的说明见[旧版 README](https://github.com/3593006090/MinerU-oneClick_cuda/blob/db16cea28766033192abe7c90f15e4b49d4a9130/README.md)。
 
-```bat
-runtime\python\python.exe -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
-```
-
-如果输出中的 `torch.cuda.is_available()` 为 `False`，请重新运行启动器的组件补齐流程。安装器会从 `https://download.pytorch.org/whl/cu128` 安装 CUDA 版 Torch。
-
----
-
-## 目录结构
-
-```text
-MinerU/
-├─ 启动MinerU.bat            # 一键入口（中文名，方便双击）
-├─ Start-MinerU.bat          # 同上（ASCII 名，方便命令行/脚本调用）
-├─ 安装MinerU.bat            # 选择目录并复制便携包后自动启动
-├─ Install-MinerU.bat        # 上面的 ASCII 入口
-├─ README.md                 # 本文件
-├─ LICENSE-MinerU.md         # MinerU 官方许可证（再分发请保留）
-├─ .gitignore               # 分发用忽略规则，避免模型文件入库
-├─ requirements.lock.txt     # 112 个依赖的版本锁定表，供首启精确复现
-│
-├─ app/                      # 启动器与自检（纯 Python，可读可改）
-│  ├─ launcher.py            #   交互菜单、横幅、自检 [4]、补齐 [5]、升级 [6]
-│  ├─ bootstrap.py           #   首启自举：装依赖 + 下模型
-│  ├─ pkg_info.py            #   所需环境与模型的检查结果
-│  ├─ hardware.py            #   CUDA / CPU 检测与部署模式记录
-│  ├─ env_setup.py           #   环境隔离：所有可写路径重定向进包内
-│  ├─ uikit.py               #   控制台输出保险：按窗口宽度安全折行（见文件头注释）
-│  ├─ cli.py                 #   命令行转发壳
-│  └─ bin/*.bat              #   mineru / mineru-kit / mineru-api 等命令外壳
-│
-├─ scripts/
-│  ├─ bootstrap_python.ps1   # 步骤 0：下载便携 CPython（纯 ASCII，只输出英文）
-│  └─ install_portable.ps1  # 选择目录、复制文件并自动启动
-│
-├─ skills/
-│  └─ mineru-portable/       # Agent Skill（已适配本包，见「在 AI Agent 中使用」）
-│     └─ SKILL.md
-│
-├─ runtime/python/           # 便携解释器（首启自动下载，不入库）
-├─ data/                     # 全部可写数据（模型/日志/临时/缓存，不入库）
-│  └─ models/                #   模型权重（首启自动下载，不入库）
-└─ output/                   # 解析结果默认输出到这里（不入库）
-```
-
----
-
-## 高级用法
-
-包内已经为你准备好命令外壳（`app\bin\` 优先于 `Scripts\`，保证整包搬移后仍可用）。  
-从菜单 **[3] 打开 MinerU 命令行** 进入交互式 shell 后：
-
-```bat
-:: 解析单个文件，指定档位与输出格式
-mineru-kit parse 文档.pdf -o D:\out --tier standard -f markdown
-
-:: 核对模型状态
-mineru-kit models verify --tier standard
-
-:: 起 WebUI，指定端口（`--tier` 是服务端档位上限：basic 只放两档，advanced 放全部四档）
-mineru-kit webui --server-name 127.0.0.1 --server-port 7860 --tier advanced
-
-:: 查看完整帮助
-mineru-kit --help
-```
-
-也可以不进 shell，直接用包内解释器调用：
-
-```bat
-runtime\python\python.exe app\cli.py mineru-kit parse 文档.pdf -o output --tier basic
-```
-
----
-
-## 升级 MinerU
-
-上游发了新版本，**不用重新下载整个整合包** —— 模型（约 3 GB）、`output` 里的结果、你的档位设置都不受影响，只换程序部分。
-
-在菜单里选 **`[6] 升级 MinerU`**：它会列出可安装的版本 → 确认后走国内镜像升级 → 自动做三件收尾：
-
-1. **冒烟测试**：把 7 个命令入口逐个 import 一遍，撞出「新版改了模块结构」这类 pip 查不出的问题；
-2. **同步自写层**：改掉 `app\pkg_info.py` 里的 `MINERU_VERSION`，并按当前环境重新生成 `requirements.lock.txt`；
-3. **校验模型清单**：问新版「你期望哪些模型仓库和权重文件」，和本包登记的清单比对，变了会告诉你。
-
-升级后横幅与**窗口标题栏**都会自动显示新版本号（运行时读已安装包的 `dist-info`，不依赖任何文件被改写）。
-
-若冒烟测试没过，菜单里可以直接回退到旧版本。
-
-手动升级（等价做法）：
-
-```bat
-runtime\python\python.exe -m pip install --upgrade mineru -i https://mirrors.aliyun.com/pypi/simple
-```
-
-> 镜像换成 `https://pypi.tuna.tsinghua.edu.cn/simple` 也行，但清华源偶尔对 mineru 的 wheel 文件返回 403，遇到就换阿里云。
-
-**为什么升级后还得动自写层？** `app\pkg_info.py` 的 `MINERU_VERSION` 和 `requirements.lock.txt`
-是照当前版本写死的：`bootstrap` 补齐依赖时**第一个计划就是 `-r requirements.lock.txt`**，
-不改这两处，下次菜单 `[5]` 补依赖会把刚升上去的版本**降级回旧版**。菜单 `[6]` 会自动处理，手动升级请自己改。
-
-**什么情况不能只换程序**：新版要求更高的 Python、改了命令名或档位名 —— 那要改 `app\` 里的几个常量
-（`env_setup.VLM_TIERS`、`cli.py` 的入口表、`launcher.py` 的档位文案）；只有**换了模型仓库**才需要重下模型。
-升级后跑一次菜单 `[4]` 环境自检即可确认。
-
-> **4.1 起已经踩过的一个坑**：上游把 WebUI 的档位上限参数从 `--api-server-tier` 改名成 `--tier`，
-> 并且把 `advanced` 拆成了独立一档（旧的 `standard` 放四档，新的 `standard` 只放三档）。
-> 启动器现在**不写死**这个参数：选项名从上游 webui 命令的声明里探，取值从上游档位映射表反查，
-> 探不到就不传（退回上游默认）。所以这类改名以后不用再改代码。
-
----
-
-## 在 AI Agent 中使用（可选）
-
-如果希望完全由AI代劳，本包自带一个**已适配便携版的 Agent Skill**，放在  
-`skills\mineru-portable\SKILL.md`。直接告诉AI去安装 `skills\mineru-portable` 的 skills 即可，装好之后，直接对 Agent 说“帮我读一下这份 PDF 讲了什么”，它就自己调包内命令、把结果读出来回答你。
-
-这个 skill 是 MinerU 官方 skill 的便携适配版，主要差异：
-
-- 调用方式改成走本包（`app\bin\*.bat` 或 `runtime\python\python.exe app\cli.py`），不假定 PATH 里有 `mineru`
-- 去掉安装/升级步骤（本包免安装），并说明模型档位、包路径需为纯英文才能用 VLM 档等本包特有事项
-- 注明**有状态文档库（doclib）路线当前不可用**，主力走无状态的 `mineru-kit parse`（详见 skill 内的说明）
-
-它只是一份说明文档，**不含任何脚本、不会安装或下载东西、也不修改 MinerU 源码**；所有命令都只在包内运行。
-
----
-
-## 如何自己构建
-
-1. 从 [PyPI](https://pypi.org/project/mineru/) 或 [官方仓库](https://github.com/opendatalab/MinerU) 取 `mineru-4.0.10-py3-none-any.whl`
-2. 用 `scripts\bootstrap_python.ps1` 下载便携 CPython 3.12.15
-3. `runtime\python\python.exe -m pip install -r requirements.lock.txt`（国内先加 `-i https://pypi.tuna.tsinghua.edu.cn/simple`）
-4. `runtime\python\python.exe app\bootstrap.py --tier standard` 预下模型
-5. 手工清理 `__pycache__` / `*.pdb` / `data\{logs,temp,gradio,...}` 后再分发包
-
----
-
-## 许可证与致谢
-
-- **MinerU**  [MinerU Open Source License](https://github.com/opendatalab/MinerU/blob/master/LICENSE.md) 基于 Apache 2.0 开源，并带有如下附加条款：
-  - 商业使用：MAU ≤ 1 亿 **且** 月收入 ≤ 2000 万美元时免费；
-  - **署名义务**：若基于 MinerU 向第三方提供在线服务，必须在界面或公开文档显著位置标明使用了 MinerU。
-- **便携 CPython** 由 [astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) 提供，遵循 PSF Python 许可证。
-- **模型权重**来自 ModelScope：
-  - `OpenDataLab/MinerU-4_models_onnx`（ONNX：版面/OCR/公式/表格）
-  - `jinzhenj/MinerU2.5-Pro-2605-1.2B-GGUF`（版面 VLM，GGUF）
-- 本整合包（`app/` + `scripts/`）不修改 MinerU 任何源码。
+本项目基于 [artless-artist/MinerU-oneClick](https://github.com/artless-artist/MinerU-oneClick) 的 Windows 便携部署方案，使用 [OpenDataLab MinerU](https://github.com/opendatalab/MinerU) 的官方包。使用和再分发请遵守 [LICENSE](LICENSE) 及上游组件的许可证。

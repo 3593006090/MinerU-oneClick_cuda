@@ -1,0 +1,4 @@
+# Windows CPU fallback uses the ONNX CPU execution provider.
+mineru==4.1.3
+modelscope==1.40.1
+opencv-python==5.0.0.93

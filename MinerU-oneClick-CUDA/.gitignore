@@ -1,0 +1,7 @@
+/runtime/*
+!/runtime/.gitkeep
+/data/*
+!/data/.gitkeep
+/output/*
+!/output/.gitkeep
+__pycache__/
