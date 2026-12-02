@@ -47,7 +47,7 @@ Torch / CUDA 加速小模型。普通 CUDA 配置在 standard / advanced 档用 
 ## 安装与检查流程
 
 - **初始化 Python。** PowerShell 使用包内路径加锁，依次尝试南京大学、中科大镜像和 GitHub 官方发布源。curl 保留未完成归档并用 HTTP Range 续传，校验尺寸和官方 SHA-256，然后暂存解压并验证 Python 版本、位数、SSL 和 ensurepip。完成后清理归档及本次解压目录，异常的旧解释器会备份在 runtime 内。
-- **准备依赖。** 便携原始解释器在 runtime/python。实际环境按后端和版本放入 runtime/profiles。首次补齐先检查或升级 pip，从官方 PyTorch 索引装入精确匹配的 CUDA wheels，再从国内 PyPI 镜像或 PyPI 官方源装基础与 torch / full extras。requirements.base.lock 是基础约束，requirements.cpu.lock 是 CPU 入口，requirements.cuda.lock 固定 CUDA wheel，requirements.torch.lock 和 requirements.full.lock 管理额外依赖。pip check、关键原生模块和七个命令入口导入通过后记录安装版本。已有环境通过校验即可复用。
+- **准备依赖。** 便携原始解释器在 runtime/python。实际环境按后端和版本放入 runtime/profiles。首次补齐先检查或升级 pip，从官方 PyTorch 索引装入精确匹配的 CUDA wheels，再优先从 PyPI 官方源安装基础依赖与 torch / full extras，失败时依次尝试阿里云和清华镜像。requirements.base.lock 是基础约束，requirements.cpu.lock 是 CPU 入口，requirements.cuda.lock 固定 CUDA wheel，requirements.torch.lock 和 requirements.full.lock 管理额外依赖。pip check、关键原生模块和七个命令入口导入通过后记录安装版本。已有环境通过校验即可复用。
 - **模型及解析检查。** 使用当前安装版本的 MinerU 模型清单及下载 API。完整性检查覆盖目录、必要文件和上游要求的完成标记。只向下载器提交缺文件或尚未完成的仓库；ModelScope 失败后尝试 Hugging Face，同一来源的传输由其缓存恢复。运行采用 local 模型源。CUDA 会在下载模型前先做实际张量运算，以免为不可用的后端下载权重。模型校验通过后首启、修复和升级会真实解析内置生成的一页 PDF，并检查输出中是否有样本正文。[MinerU 模型配置](https://opendatalab.github.io/MinerU/usage/model_source/)
 - **隔离。** MINERU_HOME、TEMP、TMP、TORCH_HOME、CUDA_CACHE_PATH、TRITON_CACHE_DIR、HF_HOME、MODELSCOPE_CACHE、GRADIO_TEMP_DIR、PIP_CACHE_DIR 和程序日志均在包内。默认输出在 output。覆盖只发生在本进程的子进程环境，清除宿主 Python 注入与不必要的遥测，无需系统 Python、注册表写入或系统 PATH 修改。
 - **升级。** 使用菜单 [7] 或 --upgrade 4.x.y 指定正式版本。安装到目标版本目录，随后检查导入、依赖、所选运行时、模型和样本，全部通过才写入 data/mineru-version.json。初始锁仍记录原基线。其余设备模式在首次切换时准备同一目标版的独立环境。回退时用同一入口指定先前版本。升级更换上游 CLI 合约时，需复验各命令。

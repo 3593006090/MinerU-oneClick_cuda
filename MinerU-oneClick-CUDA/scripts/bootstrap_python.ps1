@@ -27,9 +27,17 @@ function Test-Python($path) {
     return ($LASTEXITCODE -eq 0 -and $actual -eq "$($matrix.python) 64")
 }
 function Test-Archive {
-    return ((Test-Path -LiteralPath $archive -PathType Leaf) -and
-        (Get-Item -LiteralPath $archive).Length -ge 40000000 -and
-        (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -eq $matrix.python_sha256)
+    if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or
+        (Get-Item -LiteralPath $archive).Length -lt 40000000) { return $false }
+
+    $stream = [IO.File]::OpenRead($archive)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '')
+            return ($digest -eq $matrix.python_sha256)
+        } finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
 }
 $lock = $null
 $stage = $null

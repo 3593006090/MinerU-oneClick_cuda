@@ -36,6 +36,8 @@ Start-MinerU-CUDA.bat --run mineru-kit parse "D:\待解析\示例 文档.pdf" -o
 
 ## 验证与维护
 
+版本标签 cuda-portable-v1.0.0 修复了部分 Windows PowerShell 环境缺少 Get-FileHash 时的首次安装问题。普通 Python 依赖优先使用 PyPI，失败后切换到国内镜像。
+
 已在 Windows x64、RTX 3070 和 621.40 驱动上验证真实 CUDA 张量运算、PDF 解析、CPU 回退和本地 WebUI。可选 Full 环境通过安装和 Basic 解析检查。Standard / Advanced 的 VLM 推理仍待专项验证。
 
 - [详细安装、配置与排障](MinerU-oneClick-CUDA/README-CUDA.md)

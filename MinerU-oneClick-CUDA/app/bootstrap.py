@@ -15,9 +15,9 @@ import pkg_info
 from env_setup import APP, DATA, LOGS, MATRIX, OUTPUT, PYTHON, ROOT, build_env, run_logged, save_json
 
 INDEXES = (
+    "https://pypi.org/simple",
     "https://mirrors.aliyun.com/pypi/simple",
     "https://pypi.tuna.tsinghua.edu.cn/simple",
-    "https://pypi.org/simple",
 )
 CUDA_LOCK = ROOT / "requirements.cuda.lock"
 BASE_LOCK = ROOT / "requirements.base.lock"
